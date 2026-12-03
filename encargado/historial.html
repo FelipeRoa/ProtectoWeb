@@ -24,8 +24,8 @@
                 <h3 style="margin-top: 0;">Detalle de la Incidencia</h3>
                 <p><strong>ID:</strong> <span x-text="detalleSeleccionado.id"></span></p>
                 <p><strong>Equipo ID:</strong> <span x-text="detalleSeleccionado.equipo"></span></p>
-                <p><strong>Descripción:</strong> <span x-text="detalleSeleccionado.estado"></span></p>
-                <p><strong>Fecha de registro:</strong> <span x-text="detalleSeleccionado.fecha"></span></p>
+                <p><strong>Descripción:</strong> <span x-text="detalleSeleccionado.descripcion || detalleSeleccionado.estado"></span></p>
+                <p><strong>Fecha de registro:</strong> <span x-text="detalleSeleccionado.fechaReporte || detalleSeleccionado.fecha"></span></p>
                 <button @click="detalleSeleccionado = null" style="padding: 5px 10px; cursor: pointer;">Cerrar detalles</button>
             </div>
         </template> <!--generamos una ventana emergente mostrando los detalles de la sucursal (muy hermoso esto)-->
@@ -41,38 +41,57 @@
                 </tr>
             </thead>
             <tbody>
-                <template x-for="item in historial" :key="item.id"> <!-- x-for recorre la lista total de equipos-->
+                <template x-for="item in historial" :key="item._id || item.id"> <!-- x-for recorre la lista total de equipos-->
                     <tr>
                         <td x-text="item.id"></td>
-                        <td x-text="item.equipo"></td> <!-- x-text insertam el nombre y el estado en cada celda de la tabla-->
+                        <td x-text="item.equipo"></td>
                         <td>
-                            <span class="rol rol-enc" x-text="item.estado"></span>
+                            <span class="rol rol-enc" x-text="item.descripcion || item.estado"></span>
                         </td>
-                        <td x-text="item.fecha"></td>
+                        <td x-text="item.fechaReporte || item.fecha"></td>
                         <td>
                             <button class="bot-icon" @click="verDetalles(item)">Ver detalles</button>
                         </td>
+                    </tr>
+                </template>
+                <template x-if="historial.length === 0">
+                    <tr>
+                        <td colspan="5" style="text-align: center;">No hay incidencias registradas.</td>
                     </tr>
                 </template>
             </tbody>
         </table>
     </main>
 
-    <script> // aplicamos lo de arriba
+    <script>
+        const API = 'http://localhost:3000';
+
         function historialApp() {
             return {
-                historial: [
-                    { id: 1, equipo: 3, estado: 'Falla en imaginacion', fecha: '2026-10-29' },
-                    { id: 2, equipo: 21, estado: 'Falla en la tierra', fecha: '2026-06-21' },
-                    { id: 3, equipo: 31, estado: 'Falla en circuito', fecha: '2026-09-13' } // datos de prueba
-                ],
+                historial: [],
                 detalleSeleccionado: null,
 
+                //Traemos el historial desde MongoDB al cargar la página
+                async init() {
+                    try {
+                        const res = await fetch(`${API}/incidencias`, {
+                            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                        });
+                        if (res.ok) {
+                            this.historial = await res.json();
+                        }
+                    } catch (err) {
+                        console.error('Error cargando historial:', err);
+                    }
+                },
+
+                //Mostramos el recuadro superior con el detalle de la fila elegida
                 verDetalles(item) {
-                    this.detalleSeleccionado = item; //simplemente sirve para mostrar el detalle de lo seleccionado
+                    this.detalleSeleccionado = item;
                 }
             }
         }
     </script>
 </body>
 </html>
+

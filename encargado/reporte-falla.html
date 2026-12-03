@@ -49,7 +49,9 @@
         </form> <!-- lo mas destacable desde la linea 26 para abajo es el x-modelo, el cual simplemente guarda automaticamente cada variable en milisegundos-->
     </main>
 
-    <script> //
+    <script>
+        const API = 'http://localhost:3000';
+
         function reporteFallaApp() {
             return {
                 sucursal: '',
@@ -57,27 +59,52 @@
                 estadoEquipo: '',
                 detalle: '',
                 mensaje: '',
-                registrarIncidencia() { //datos de prueba
 
+                //Envíamos el formulario al servidor para guardar la incidencia en MongoDB
+                async registrarIncidencia() {
                     if (!this.sucursal || !this.equipo || !this.estadoEquipo || !this.detalle) {
                         alert('Por favor, completa todos los campos.');
                         return;
-                    }// si falta algun dato tira el mensaje de alert
+                    }
 
-                    this.mensaje = '¡Incidencia registrada y enviada a soporte con éxito!'; // si ya se anoto todo y esta correcto, nos muestra el mensaje de exito
-                    
-                    this.sucursal = '';
-                    this.equipo = '';
-                    this.estadoEquipo = '';
-                    this.detalle = ''; //desde la linea 69 hasta la 72, generamos una limpieza de los campos
+                    const nuevaIncidencia = {
+                        sucursal: this.sucursal,
+                        equipo: this.equipo,
+                        estadoEquipo: this.estadoEquipo,
+                        descripcion: this.detalle,
+                        fechaReporte: new Date().toISOString().split('T')[0],
+                        fechaResolucion: 'Sin resolver'
+                    };
 
-                    setTimeout(() => {
-                        this.mensaje = '';
-                    }, 4000); // luego de tener todo listo, pasan 4 segundos y se borra el mensaje de exito, es algo para estetica principalmente
+                    try {
+                        const res = await fetch(`${API}/incidencias`, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': 'Bearer ' + localStorage.getItem('token')
+                            },
+                            body: JSON.stringify(nuevaIncidencia)
+                        });
+
+                        if (res.ok) {
+                            this.mensaje = '¡Incidencia registrada y enviada a soporte con éxito!';
+                            this.sucursal = '';
+                            this.equipo = '';
+                            this.estadoEquipo = '';
+                            this.detalle = '';
+
+                            setTimeout(() => {
+                                this.mensaje = '';
+                            }, 4000);
+                        } else {
+                            alert('Hubo un problema al guardar la incidencia en el servidor.');
+                        }
+                    } catch (err) {
+                        alert('No se pudo conectar con el servidor.');
+                    }
                 }
             }
         }
     </script>
-
 </body>
 </html>

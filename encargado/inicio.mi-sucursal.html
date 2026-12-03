@@ -41,11 +41,11 @@
                 </thead>
 
                 <tbody>
-                    <template x-for="eq in equiposFiltrados" :key="eq.id"> <!-- recorre la lista total de equipos-->
+                    <template x-for="eq in equiposFiltrados" :key="eq._id || eq.id">
                         <tr>
                             <td x-text="eq.nombre"></td>
                             <td>
-                                <span x-text="eq.estado" :style="obtenerEstiloEstado(eq.estado)"></span> <!-- x-text insertam el nombre y el estado en cada celda de la tabla-->
+                                <span x-text="eq.estado" :style="obtenerEstiloEstado(eq.estado)"></span>
                             </td>
                             <td>
                                 <button @click="cambiarEstado(eq)">Cambiar Estado</button>
@@ -55,7 +55,7 @@
 
                     <template x-if="equiposFiltrados.length === 0">
                         <tr>
-                            <td colspan="3" style="text-align: center;">No hay equipos con este estado.</td> <!--obviamente si no hay ningun equipo para filtrar, suelta el mensaje-->
+                            <td colspan="3" style="text-align: center;">No hay equipos con este estado.</td>
                         </tr>
                     </template>
                 </tbody>
@@ -63,34 +63,68 @@
         </section>
     </main>
  
-    <script> // aplicamos lo de arriba
+    <script>
+        const API = 'http://localhost:3000';
+
         function miSucursalApp() {
             return {
                 filtroEstado: 'Todos',
-                equipos: [
-                    { id: 1, nombre: 'caja1', estado: 'funcionando' },
-                    { id: 2, nombre: 'impresora', estado: 'con falla' },
-                    { id: 3, nombre: 'balanza', estado: 'fuera de servicio' } //datos de prueba
-                ],
+                equipos: [],
 
+                //Carga los equipos desde MongoDB al abrir la vista
+                async init() {
+                    try {
+                        const res = await fetch(`${API}/equipos`, {
+                            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                        });
+                        if (res.ok) {
+                            this.equipos = await res.json();
+                        }
+                    } catch (err) {
+                        console.error('Error cargando equipos:', err);
+                    }
+                },
+
+                //Filtramos por estado
                 get equiposFiltrados() {
                     if (this.filtroEstado === 'Todos') return this.equipos;
                     return this.equipos.filter(e => e.estado.toLowerCase() === this.filtroEstado.toLowerCase());
                 },
 
-                cambiarEstado(eq) {
-                    if (eq.estado === 'funcionando') {
-                        eq.estado = 'con falla';
-                    } else if (eq.estado === 'con falla') {
-                        eq.estado = 'fuera de servicio';
-                    } else {
-                        eq.estado = 'funcionando';
+                //Rotamos el estado y lo guarda en MongoDB con PUT
+                async cambiarEstado(eq) {
+                    const actual = eq.estado.toLowerCase();
+                    let siguienteEstado = 'Funcionando';
+
+                    if (actual === 'funcionando') {
+                        siguienteEstado = 'Con falla';
+                    } else if (actual === 'con falla') {
+                        siguienteEstado = 'Fuera de servicio';
+                    }
+
+                    try {
+                        const res = await fetch(`${API}/equipos/${eq._id || eq.id}`, {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': 'Bearer ' + localStorage.getItem('token')
+                            },
+                            body: JSON.stringify({ estado: siguienteEstado })
+                        });
+
+                        if (res.ok) {
+                            eq.estado = siguienteEstado;
+                        }
+                    } catch (err) {
+                        alert('Error al conectar con el servidor para cambiar el estado.');
                     }
                 },
 
+                //Colores según estado
                 obtenerEstiloEstado(estado) {
-                    if (estado === 'funcionando') return 'color: green; font-weight: bold;';
-                    if (estado === 'con falla') return 'color: orange; font-weight: bold;';
+                    const est = estado.toLowerCase();
+                    if (est === 'funcionando') return 'color: green; font-weight: bold;';
+                    if (est === 'con falla') return 'color: orange; font-weight: bold;';
                     return 'color: red; font-weight: bold;';
                 }
             }
