@@ -5,11 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Soporte - Detalle de Sucursal</title>
     <link rel="stylesheet" href="../css/usu.css">
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script> <!-- Aqui estamos cargadno el alpinejs junto con un defer lo cual hace que cargue ordenado el script-->>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script> 
 </head>
-<body x-data="detalleSucursal()"> <!-- Aca estamos dicienndo que el body tiene que trabajar con el alpinejs y con todas las propiedades y métodos definidos de detalle-sucursal -->
-    <header>
-        <h1>Detalle de Sucursal: Central</h1> 
+<body x-data="detalleSucursal()"> 
+        <h1>Detalle de Sucursal: <span x-text="sucursalNombre"></span></h1> 
         <nav>
             <a href="panel.html">Panel</a> | 
             <a href="incidencias.html">Historial</a> | 
@@ -20,8 +19,10 @@
     <main> <!-- de aca para abajo vamos a aplicar todo lo relacionado con la visualización y edición de los equipos de la sucursal y quede bien bonito-->
         <section>
             <h2>Equipos de la Sucursal</h2>
+
             <template x-if="mensaje">
-            </template>  <!-- aca dejamos creado un mensaje al guardar, sino hay nada obviamente no se muestra nada en la pantalla-->
+                <div style="background-color: #d4edda; color: #155724; padding: 10px; margin-bottom: 15px; border-radius: 5px;" x-text="mensaje"></div>
+            </template> <!-- aca dejamos creado un mensaje al guardar, sino hay nada obviamente no se muestra nada en la pantalla-->
 
             <div style="margin-bottom: 15px;">
                 <label for="buscador">Filtrar equipos: </label>
@@ -38,7 +39,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <template x-for="equipo in equiposFiltrados" :key="equipo.id"> <!--en vez de la fila estatica de HTML, el template recorre en bucle la lista de equipos, y gracias al key se identifica el equipo-->
+                    <template x-for="equipo in equiposFiltrados" :key="equipo._id || equipo.id"> <!--en vez de la fila estatica de HTML, el template recorre en bucle la lista de equipos, y gracias al key se identifica el equipo-->
                         <tr>
                             <td x-text="equipo.id"></td>
                             <td x-text="equipo.nombre"></td> <!-- reemplazamos los valores estaticas por los reales-->
@@ -65,32 +66,69 @@
         </section>
     </main>
 
-    <script> //de aca para abajo usamos todo lo de antes
+    <script>
+        const API = 'http://localhost:3000';
+
         function detalleSucursal() {
             return {
+                sucursalNombre: '',
                 busqueda: '',
                 mensaje: '',
-                equipos: [
-                    { id: 'a-1', nombre: 'Caja Registradora 1', estado: 'Con falla', nuevoEstado: 'Con falla' },
-                    { id: 'a-2', nombre: 'Balanza Digital', estado: 'Funcionando', nuevoEstado: 'Funcionando' },
-                    { id: 'a-3', nombre: 'Impresoras', estado: 'Fuera de servicio', nuevoEstado: 'Fuera de servicio' } // de aqui hasta la linea 71 son datos de pruebas
-                ],
+                equipos: [],
+
+                // Lee la URL y pide los equipos de esa sucursal a MongoDB (que bonito)
+                async init() {
+                    const params = new URLSearchParams(window.location.search);
+                    this.sucursalNombre = params.get('sucursal') || 'Sucursal Central';
+
+                    try {
+                        const res = await fetch(`${API}/equipos?sucursal=${encodeURIComponent(this.sucursalNombre)}`, {
+                            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                        });
+                        if (res.ok) {
+                            const data = await res.json();
+                            this.equipos = data.map(eq => ({ ...eq, nuevoEstado: eq.estado }));
+                        }
+                    } catch (err) {
+                        console.error('Error cargando equipos:', err);
+                    }
+                },
+
+                // Filtramos la busqueda en tiempo real 
                 get equiposFiltrados() {
                     if (!this.busqueda) return this.equipos;
                     return this.equipos.filter(eq => 
                         eq.id.toLowerCase().includes(this.busqueda.toLowerCase()) ||
-                        eq.nombre.toLowerCase().includes(this.busqueda.toLowerCase()) //aca filtramos las propiedades de la tabla, sin esto no aparece nada
+                        eq.nombre.toLowerCase().includes(this.busqueda.toLowerCase())
                     );
                 },
-                guardarCambios(equipo) { // aca guardamos los cambios como dice el nombre, sin esto queda todo estatico y no se cambia nada
-                    equipo.estado = equipo.nuevoEstado;
-                    this.mensaje = `¡Estado del equipo ${equipo.id} actualizado con éxito a "${equipo.estado}"!`;
-                    setTimeout(() => {
-                        this.mensaje = '';
-                    }, 3500);
+
+                // Enviamos el cambio de estado (PUT) al servidor para guardarlo en MongoDB
+                async guardarCambios(equipo) {
+                    try {
+                        const res = await fetch(`${API}/equipos/${equipo._id || equipo.id}`, {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': 'Bearer ' + localStorage.getItem('token')
+                            },
+                            body: JSON.stringify({ estado: equipo.nuevoEstado })
+                        });
+
+                        if (res.ok) {
+                            equipo.estado = equipo.nuevoEstado;
+                            this.mensaje = `¡Estado del equipo ${equipo.id} actualizado con éxito a "${equipo.estado}"!`;
+                            setTimeout(() => {
+                                this.mensaje = '';
+                            }, 3500);
+                        }
+                    } catch (err) {
+                        alert('No se pudo conectar con el servidor para guardar el cambio.');
+                    }
                 },
-  
-                obtenerEstilo(estado) { // y aqui igual como dice el nombre se obtiene el estilo, sin esto no tienene los colores bonitos
+
+                // Colores segun estado (para que quede hermoso)
+                obtenerEstilo(estado) {
                     if (estado === 'Funcionando') return 'color: green; font-weight: bold;';
                     if (estado === 'Con falla') return 'color: orange; font-weight: bold;';
                     return 'color: red; font-weight: bold;';
