@@ -42,7 +42,7 @@
                     </tr>
                 </thead>
                 <tbody> <!--antes teniamos anotado cada falla, y ahora generamos un bucle de cada incidencia-->
-                  <template x-for="inc in incidenciasFiltradas" :key="inc.id"> 
+                  <template x-for="inc in incidenciasFiltradas" :key="inc._id || inc.id"> 
                         <tr>
                             <td x-text="inc.id"></td>
                             <td x-text="inc.sucursal"></td>
@@ -63,15 +63,29 @@
     </main>
 
     <script>
+        const API = 'http://localhost:3000';
+
         function historialIncidencias() {
             return {
-                sucursalSeleccionada: 'Todas', // lo mismo que en detalle-sucursal, generamos datos de prueba para que se vea bonito y no este vacio
-                incidencias: [
-                    { id: 'Falla-1', sucursal: 'Sucursal Central', equipo: 'a-1 (Caja 1)', descripcion: 'Fallo en la pantalla táctil', fechaReporte: '2026-09-01', fechaResolucion: '2026-09-02' },
-                    { id: 'Falla-2', sucursal: 'Sucursal sur', equipo: 'a-2 (Balanza)', descripcion: 'Descalibración en el peso', fechaReporte: '2026-09-05', fechaResolucion: 'En revisión' },
-                    { id: 'Falla-3', sucursal: 'Sucursal Norte', equipo: 'a-3 (impr)', descripcion: 'Fallo en el láser', fechaReporte: '2026-09-10', fechaResolucion: 'Sin resolver' }
-                ],
-                get incidenciasFiltradas() { //con este generamos el cambio de la sucursal que queremos ver
+                sucursalSeleccionada: 'Todas',
+                incidencias: [],
+
+                //Se ejecuta al abrir la pagina y trae todas las incidencias desde MongoDB (que hermoso MongoDB)
+                async init() {
+                    try {
+                        const res = await fetch(`${API}/incidencias`, {
+                            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                        });
+                        if (res.ok) {
+                            this.incidencias = await res.json();
+                        }
+                    } catch (err) {
+                        console.error('Error cargando incidencias:', err);
+                    }
+                },
+
+                //Filtramos las incidencias segun la sucursal elegida en el select (lokura)
+                get incidenciasFiltradas() {
                     if (this.sucursalSeleccionada === 'Todas') return this.incidencias;
                     return this.incidencias.filter(inc => inc.sucursal.toLowerCase() === this.sucursalSeleccionada.toLowerCase());
                 }

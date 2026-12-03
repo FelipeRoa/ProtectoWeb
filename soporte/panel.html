@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <title>MarketOps - Panel de Soporte</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MarketOps - Panel General de Soporte</title>
     <link rel="stylesheet" href="../css/panelsoport.css"> <!--con esto dejamos bonito la paguina-->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script> <!-- agregamos alpinejs a la clase-->
@@ -16,7 +17,7 @@
         </nav>
     </header>
 
-    <main>  <!--eligir los fitros de gravedad-->
+    <main> <!--eligir los fitros de gravedad-->
         <section>  
             <p><strong>Fallas globales: </strong> <span x-text="totalFallas"></span> </p> <!-- antes se ocupaban 3 contadores, y ahora es global, osea depende de los casos que coloquemos-->
             <label>Filtro : 
@@ -25,7 +26,7 @@
                     <option value="Alta">Alta</option>
                     <option value="Media">Media</option> 
                     <option value="Sin falla">Sin falla</option>
-                    </select>
+                </select>
             </label>
         </section>
 
@@ -40,14 +41,14 @@
                     </tr> 
                 </thead>
                 <tbody> <!-- generamos un bucle para mostrar las filas de los paneles-->
-                    <template x-for="sucursal in sucursalesFiltradas" :key="sucursal.nombre">
+                    <template x-for="sucursal in sucursalesFiltradas" :key="sucursal._id || sucursal.nombre">
                         <tr> 
                             <td x-text="sucursal.nombre"></td> 
                             <td x-text="sucursal.fallas"></td>
                             <td>
                                 <span x-text="sucursal.gravedad" :style="obtenerEstilo(sucursal.gravedad)"></span>
                             </td>
-                            <td><a href="detalle-sucursal.html">Ver Detalle</a></td>
+                            <td><a :href="'detalle-sucursal.html?sucursal=' + encodeURIComponent(sucursal.nombre)">Ver Detalle</a></td>
                         </tr>
                     </template>
                     <template x-if="sucursalesFiltradas.length === 0"><!--por si no hay nada agregamos el mensaje que soltara-->
@@ -60,23 +61,41 @@
         </section>
     </main>
 
-    <script> // aplicamos lo de arriba
+    <script>
+        const API = 'http://localhost:3000';
+
         function panelSoporte() {
             return {
                 gravedadSeleccionada: 'Todas',
-                sucursales: [
-                    { nombre: 'Sucursal Central', fallas: 3, gravedad: 'Alta' },
-                    { nombre: 'Sucursal Norte', fallas: 0, gravedad: 'Sin falla' },
-                    { nombre: 'Sucursal Sur', fallas: 0, gravedad: 'Sin falla' } // generamos los datos de prueba
-                ],
-                get totalFallas() {
-                    return this.sucursales.reduce((acc, s) => acc + s.fallas, 0); // con esto sumamos las fallas globales
+                sucursales: [],
+
+                //Se ejecuta al cargar la pagina y trae las sucursales desde MongoDB (precioso mongoDB)
+                async init() {
+                    try {
+                        const res = await fetch(`${API}/sucursales`, {
+                            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                        });
+                        if (res.ok) {
+                            this.sucursales = await res.json();
+                        }
+                    } catch (err) {
+                        console.error('Error cargando sucursales:', err);
+                    }
                 },
-                get sucursalesFiltradas() { // aca filtramos segun la gravedad
+
+                //Sumamos todas las fallas de las sucursales
+                get totalFallas() {
+                    return this.sucursales.reduce((acc, s) => acc + s.fallas, 0);
+                },
+
+                //Filtramos la tabla segun la gravedad elegida
+                get sucursalesFiltradas() {
                     if (this.gravedadSeleccionada === 'Todas') return this.sucursales; 
                     return this.sucursales.filter(s => s.gravedad.toLowerCase() === this.gravedadSeleccionada.toLowerCase());
                 },
-                obtenerEstilo(gravedad) { // Estilos visual para esta clase
+
+                //Asignamos colores segun la gravedad
+                obtenerEstilo(gravedad) {
                     if (gravedad === 'Alta') return 'color: red; font-weight: bold;';
                     if (gravedad === 'Media') return 'color: orange; font-weight: bold;';
                     return 'color: green; font-weight: bold;';
