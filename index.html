@@ -14,7 +14,7 @@
     <header>
         <nav>
             <a href="administrador/usuarios.html">Administrador</a>
-            <a href="encargado/inicio.mi-sucursal.html">Encargado</a>
+            <a href="encargado/inicio.mi-sucursal.html">Encargado</a>  <!-- deberia eliminar estos botones pero meh, lo hace mas comodo sin tener que saberte los correos xd-->
             <a href="soporte/panel.html">Soporte</a>
         </nav>
     </header>
@@ -42,31 +42,62 @@
             </form>
         </main>
 
-        <script> // de aca hasta abajo generamos las reglas de iniciar sesion
-        function loginApp() {
+        <script>
+            const API = 'http://localhost:3000'; // este bodrio es temporal, se reemplaza con la ip del ec2 luego
+
+            function loginApp()
+            {
             return {
-                correo: '',
-                clave: '',
-                mensajeError: '',
-                validarLogin() {
-                    if (!this.correo || !this.clave) {
-                        this.mensajeError = 'Por favor, complete todos los campos obligatorios.';
+            correo: '',
+            clave: '',
+            mensajeError: '',
+            async validarLogin()
+            {
+                if (!this.correo || !this.clave)
+                {
+                    this.mensajeError = 'Por favor, complete todos los campos obligatorios.';
+                    return;
+                }
+
+                try
+                {
+                    const res = await fetch(API + '/auth/login', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({correo: this.correo, password: this.clave})
+                    });
+                    const datos = await res.json();
+
+                    if (!res.ok)
+                    {
+                        this.mensajeError = datos.error;
                         return;
-                    } // aca validamos los datos, si estan erroneos suelta el mensaje de error
-                    
-                    if (this.correo.includes('soporte')) {
-                        alert('¡Inicio de sesión exitoso! Redirigiendo al panel de Soporte...');
-                        window.location.href = 'soporte/panel.html';
-                    } else if (this.correo.includes('admin')) {
-                        alert('¡Inicio de sesión exitoso! Redirigiendo a Administración...');
+                    }
+
+                    localStorage.setItem('token', datos.token);
+                    localStorage.setItem('rol', datos.rol);
+                    localStorage.setItem('nombre', datos.nombre);
+
+                    if (datos.rol === 'Administrador')
+                    {
                         window.location.href = 'administrador/usuarios.html';
-                    } else {
-                        alert('¡Inicio de sesión exitoso!');
-                        window.location.href = 'encargado/inicio.mi-sucursal.html'; // desde aca hasta el codigo 57 generamos la regla de que si indica lo soporte, admin o encargado en el correo los dirigue a esas clases, importantisima esto.
+                    }
+                    else if (datos.rol === 'Tecnico') 
+                    {
+                        window.location.href = 'soporte/panel.html';
+                    }
+                    else
+                    {
+                        window.location.href = 'encargado/inicio.mi-sucursal.html';
                     }
                 }
+                catch (err) 
+                {
+                    this.mensajeError = 'No se pudo conectar con el servidor.';
+                }
             }
-        }
-    </script>
+            }
+            }
+    </script> <!-- siempre me da risa los this. llevo añados usandolos en otros lenguajes y jamas se me pasa-->
     </body>
 </html>
