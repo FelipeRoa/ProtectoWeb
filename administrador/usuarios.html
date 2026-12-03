@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MarketOps - Gestion de Usuarios</title>
     <link rel="stylesheet" href="../css/usu.css">
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>  <!-- cargamos alpinejs-->c
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>  <!-- cargamos alpinejs-->
 </head>
 <body x-data="adminUsuariosApp()"> <!--asignando alpinejs a la clase-->
     <header>
@@ -39,24 +39,29 @@
                 </tr>
             </thead>
             <tbody>
-                <template x-for="user in usuarios" :key="user.id"> <!-- recorreo la lista y genera una tabla (x-for)-->
+                <template x-for="user in usuarios" :key="user._id || user.id">
                     <tr>
-                        <td x-text="user.nombre"></td> <!-- inserta el nombre (x-text)-->
+                        <td x-text="user.nombre"></td>
                         <td x-text="user.correo"></td>
                         <td>
-                            <span :class="'rol ' + obtenerClaseRol(user.rol)" x-text="user.rol"></span> <!-- class es mas estetica, para asignar el CSS a cada rol con sus colores-->
+                            <span :class="'rol ' + obtenerClaseRol(user.rol)" x-text="user.rol"></span>
                         </td>
-                        <td x-text="user.sucursal" style="font-weight: bold;"></td> <!-- asignamos el numero de la sucursal, arreglando el comentario de entrega 1 pipipipi-->
+                        <td x-text="user.sucursal" style="font-weight: bold;"></td>
                         <td>
-                            <button class="bot-icon" @click="cargarParaEditar(user)">Editar</button> <!-- cargamos para editar-->
-                            <button class="bot-elim" @click="eliminarUsuario(user.id)">Eliminar</button> <!-- cargamos para eliminar-->
+                            <button class="bot-icon" @click="cargarParaEditar(user)">Editar</button>
+                            <button class="bot-elim" @click="eliminarUsuario(user._id || user.id)">Eliminar</button>
                         </td>
                     </tr>
                 </template> 
+                <template x-if="usuarios.length === 0">
+                    <tr>
+                        <td colspan="5" style="text-align: center;">No hay usuarios registrados.</td>
+                    </tr>
+                </template>
             </tbody>
         </table>
 
-        <div id="modaDeUsuario" class="acc-usu" x-show="modalAbierto" style="display: none; margin-top: 20px; padding: 20px; border: 2px solid #0056b3; border-radius: 8px; background: #ffffff; box-shadow: 0px 4px 10px rgba(0,0,0,0.1);"> <!--controlamos las ventanas del nuevo usario y editar, ademas de guardar o cancelar las cosas asi bien cool todo-->
+        <div id="modaDeUsuario" class="acc-usu" x-show="modalAbierto" style="display: none; margin-top: 20px; padding: 20px; border: 2px solid #0056b3; border-radius: 8px; background: #ffffff; box-shadow: 0px 4px 10px rgba(0,0,0,0.1);">
             <form @submit.prevent="guardarUsuario">
                 <h3 x-text="editandoId ? 'Editar Usuario' : 'Nuevo Usuario'"></h3>
 
@@ -68,6 +73,11 @@
                 <div>
                     <label for="correoUsuario">Correo</label>
                     <input type="email" id="correoUsuario" x-model="form.correo" required>
+                </div>
+
+                <div>
+                    <label for="passwordUsuario">Contraseña <span x-show="editandoId">(dejar vacío para mantener la actual)</span></label>
+                    <input type="password" id="passwordUsuario" x-model="form.password" :required="!editandoId">
                 </div>
 
                 <div>
@@ -90,28 +100,39 @@
                     <button type="submit" x-text="editandoId ? 'Actualizar Cambios' : 'Guardar'"></button>
                 </div>
             </form>
-        </div> <!-- en si la estructura son muy similares a la parte de arriba, agradecido con el de arriba-->
+        </div>
     </main>
 
-<script> // aca como en todas las otras clases usamos lo de arriba
+<script>
+        const API = 'http://localhost:3000';
+
         function adminUsuariosApp() {
             return {
-                usuarios: [
-                    { id: 1, nombre: 'Usuario generico 2', correo: 'usuario.generico2@marketops.com', rol: 'Encargado', sucursal: 101 },
-                    { id: 2, nombre: 'Usuario generico 3', correo: 'usuario.generico3@marketops.com', rol: 'Tecnico', sucursal: 102 },
-                    { id: 3, nombre: 'El volado de la esquina', correo: 'esquina.man@marketops.com', rol: 'Administrador', sucursal: 100 }
-                ], // esto son los datos de prueba
-                
+                usuarios: [],
                 form: {
                     nombre: '',
                     correo: '',
+                    password: '',
                     rol: '',
                     sucursal: ''
                 },
-                
                 editandoId: null,
                 modalAbierto: false, 
                 mensaje: '',
+
+                //GET, Cargamos todos los usuarios desde MongoDB al abrir la página
+                async init() {
+                    try {
+                        const res = await fetch(`${API}/usuarios`, {
+                            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                        });
+                        if (res.ok) {
+                            this.usuarios = await res.json();
+                        }
+                    } catch (err) {
+                        console.error('Error cargando usuarios:', err);
+                    }
+                },
 
                 prepararCreacion() {
                     this.limpiarFormulario();
@@ -119,54 +140,92 @@
                 },
 
                 cargarParaEditar(user) { 
-                    this.editandoId = user.id;
+                    this.editandoId = user._id || user.id;
                     this.form.nombre = user.nombre;
                     this.form.correo = user.correo;
+                    this.form.password = '';
                     this.form.rol = user.rol;
                     this.form.sucursal = user.sucursal;
                     this.modalAbierto = true;
                 },
 
-                guardarUsuario() {
+                //PUT (si editamos) o POST (si creamos) hacia MongoDB
+                async guardarUsuario() {
                     if (!this.form.nombre || !this.form.correo || !this.form.rol || !this.form.sucursal) {
                         alert('Por favor, completa todos los campos obligatorios.');
                         return;
                     }
 
-                    if (this.editandoId) {
-                        let index = this.usuarios.findIndex(u => u.id === this.editandoId);
-                        if (index !== -1) {
-                            this.usuarios[index] = {
-                                id: this.editandoId,
-                                nombre: this.form.nombre,
-                                correo: this.form.correo,
-                                rol: this.form.rol,
-                                sucursal: this.form.sucursal
-                            };
-                            this.mensaje = '¡Usuario actualizado con éxito!';
-                        }
-                    } else {
-                        let nuevoId = this.usuarios.length > 0 ? Math.max(...this.usuarios.map(u => u.id)) + 1 : 1;
-                        this.usuarios.push({
-                            id: nuevoId,
-                            nombre: this.form.nombre,
-                            correo: this.form.correo,
-                            rol: this.form.rol,
-                            sucursal: this.form.sucursal
-                        });
-                        this.mensaje = '¡Usuario creado con éxito!';
+                    const payload = {
+                        nombre: this.form.nombre,
+                        correo: this.form.correo,
+                        rol: this.form.rol,
+                        sucursal: Number(this.form.sucursal)
+                    };
+
+                    if (this.form.password) {
+                        payload.password = this.form.password;
                     }
 
-                    this.modalAbierto = false; 
-                    this.limpiarFormulario();
-                    setTimeout(() => { this.mensaje = ''; }, 3500);
+                    try {
+                        if (this.editandoId) {
+                            const res = await fetch(`${API}/usuarios/${this.editandoId}`, {
+                                method: 'PUT',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                                },
+                                body: JSON.stringify(payload)
+                            });
+
+                            if (res.ok) {
+                                const usuarioActualizado = await res.json();
+                                const index = this.usuarios.findIndex(u => (u._id || u.id) === this.editandoId);
+                                if (index !== -1) this.usuarios[index] = usuarioActualizado;
+                                this.mensaje = '¡Usuario actualizado con éxito!';
+                            }
+                        } else {
+                            const res = await fetch(`${API}/usuarios`, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                                },
+                                body: JSON.stringify(payload)
+                            });
+
+                            if (res.ok) {
+                                const usuarioCreado = await res.json();
+                                this.usuarios.push(usuarioCreado);
+                                this.mensaje = '¡Usuario creado con éxito!';
+                            }
+                        }
+
+                        this.modalAbierto = false; 
+                        this.limpiarFormulario();
+                        setTimeout(() => { this.mensaje = ''; }, 3500);
+                    } catch (err) {
+                        alert('Error al conectar con el servidor.');
+                    }
                 },
 
-                eliminarUsuario(id) {
-                    if (confirm('¿Estás seguro de eliminar este usuario?')) {
-                        this.usuarios = this.usuarios.filter(u => u.id !== id);
-                        this.mensaje = '¡Usuario eliminado correctamente!';
-                        setTimeout(() => { this.mensaje = ''; }, 3500);
+                //DELETE Eliminamos el usuario en MongoDB
+                async eliminarUsuario(id) {
+                    if (!confirm('¿Estás seguro de eliminar este usuario?')) return;
+
+                    try {
+                        const res = await fetch(`${API}/usuarios/${id}`, {
+                            method: 'DELETE',
+                            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                        });
+
+                        if (res.ok) {
+                            this.usuarios = this.usuarios.filter(u => (u._id || u.id) !== id);
+                            this.mensaje = '¡Usuario eliminado correctamente!';
+                            setTimeout(() => { this.mensaje = ''; }, 3500);
+                        }
+                    } catch (err) {
+                        alert('Error al eliminar el usuario en el servidor.');
                     }
                 },
 
@@ -174,6 +233,7 @@
                     this.editandoId = null;
                     this.form.nombre = '';
                     this.form.correo = '';
+                    this.form.password = '';
                     this.form.rol = '';
                     this.form.sucursal = '';
                 },
