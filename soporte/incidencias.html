@@ -24,9 +24,9 @@
             <label>Filtrar Sucursal: 
                     <select x-model="sucursalSeleccionada"><!-- con esto dejamos un selecionador dinamico-->
                     <option value="Todas">Todas las sucursales</option>
-                    <option value="Sucursal Central">Sucursal Central</option>
-                    <option value="Sucursal sur">Sucursal sur</option>
-                    <option value="Sucursal norte">Sucursal norte</option>
+                    <option value="101">Sucursal 101</option>
+                    <option value="102">Sucursal 102</option>
+                    <option value="103">Sucursal 103</option>
                 </select>
             </label>
 
@@ -44,7 +44,7 @@
                 <tbody> <!--antes teniamos anotado cada falla, y ahora generamos un bucle de cada incidencia-->
                   <template x-for="inc in incidenciasFiltradas" :key="inc._id || inc.id"> 
                         <tr>
-                            <td x-text="inc.id"></td>
+                            <td x-text="inc._id"></td>
                             <td x-text="inc.sucursal"></td>
                             <td x-text="inc.equipo"></td>
                             <td x-text="inc.descripcion"></td>
@@ -87,7 +87,7 @@
                 //Filtramos las incidencias segun la sucursal elegida en el select (lokura)
                 get incidenciasFiltradas() {
                     if (this.sucursalSeleccionada === 'Todas') return this.incidencias;
-                    return this.incidencias.filter(inc => inc.sucursal.toLowerCase() === this.sucursalSeleccionada.toLowerCase());
+                    return this.incidencias.filter(inc => String(inc.sucursal) === this.sucursalSeleccionada);
                 }
             }
         }

@@ -1,9 +1,13 @@
 const dirss = require('../cosos/usuCosos');
 // 500 error interno del servidor
 // 201 (sale bien/good ending)
+// 400 peticion mal hecha
+// 409 conflicto
 function manejarError(res, err)
 {
   if (err.status) return res.status(err.status).json({error: err.mensaje});
+  if (err.code === 11000) return res.status(409).json({error: 'Ya existe un usuario con ese correo'});
+  if (err.name === 'ValidationError') return res.status(400).json({error: err.message});
   console.error(err);
   res.status(500).json({error: 'Error interno del servidor'});
 }

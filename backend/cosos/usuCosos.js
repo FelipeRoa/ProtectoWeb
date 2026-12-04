@@ -26,18 +26,16 @@ async function crear(datos)
   const { password: _, ...sinPassword } = usuario.toObject();
   return sinPassword;
 }
-
+// yo cuando actualizo .-.
 async function actualizar(id, datos)
 {
-  const cambios = {...datos};
-  if (cambios.password)
+  const {nombre, correo, rol, sucursal, password} = datos;
+  const cambios = {nombre, correo, rol, sucursal};
+  if (password)
   {
-    cambios.password = await bcrypt.hash(cambios.password, 10);
+    cambios.password = await bcrypt.hash(password, 10);
   }
-  else
-  {
-    delete cambios.password;
-  }
+  Object.keys(cambios).forEach(k => cambios[k] === undefined && delete cambios[k]);
   const usuario = await repo.actualizar(id, cambios);
   if (!usuario) throw {status: 404, mensaje: 'Usuario no encontrado'};
   return usuario;

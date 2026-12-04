@@ -41,14 +41,14 @@
                     </tr> 
                 </thead>
                 <tbody> <!-- generamos un bucle para mostrar las filas de los paneles-->
-                    <template x-for="sucursal in sucursalesFiltradas" :key="sucursal._id || sucursal.nombre">
+                    <template x-for="sucursal in sucursalesFiltradas" :key="sucursal.numero">
                         <tr> 
                             <td x-text="sucursal.nombre"></td> 
                             <td x-text="sucursal.fallas"></td>
                             <td>
                                 <span x-text="sucursal.gravedad" :style="obtenerEstilo(sucursal.gravedad)"></span>
                             </td>
-                            <td><a :href="'detalle-sucursal.html?sucursal=' + encodeURIComponent(sucursal.nombre)">Ver Detalle</a></td>
+                            <td><a :href="'detalle-sucursal.html?sucursal=' + sucursal.numero">Ver Detalle</a></td>
                         </tr>
                     </template>
                     <template x-if="sucursalesFiltradas.length === 0"><!--por si no hay nada agregamos el mensaje que soltara-->

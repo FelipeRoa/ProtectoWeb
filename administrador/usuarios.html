@@ -10,9 +10,9 @@
 <body x-data="adminUsuariosApp()"> <!--asignando alpinejs a la clase-->
     <header>
         <nav>
-            <span>Administrador: Usuario</span>
+            <span>Administrador: <span x-text="nombreAdmin"></span></span>
             <br/>
-            <a href="../index.html">Cerrar sesion</a>
+            <a href="../index.html" @click="cerrarSesion()">Cerrar sesion</a>
         </nav>
     </header>
 
@@ -27,7 +27,9 @@
             <div style="background-color: #d4edda; color: #155724; padding: 10px; margin-bottom: 15px; border-radius: 5px; text-align: center;" x-text="mensaje"></div>
         </template> <!--cuando editemos algo o agreguemos uno nuevo, sale un mensaje de exito-->
 
-        <!-- TABLA DE USUARIOS -->
+        <div x-show="mensajeError && !modalAbierto" style="display: none; background-color: #f8d7da; color: #721c24; padding: 10px; margin-bottom: 15px; border-radius: 5px; text-align: center;" x-text="mensajeError"></div>
+        
+        <!-- TABLA DE USUARIOS --> 
         <table>
             <thead>
                 <tr>
@@ -39,7 +41,7 @@
                 </tr>
             </thead>
             <tbody>
-                <template x-for="user in usuarios" :key="user._id || user.id">
+                <template x-for="user in usuarios" :key="user._id">
                     <tr>
                         <td x-text="user.nombre"></td>
                         <td x-text="user.correo"></td>
@@ -49,7 +51,7 @@
                         <td x-text="user.sucursal" style="font-weight: bold;"></td>
                         <td>
                             <button class="bot-icon" @click="cargarParaEditar(user)">Editar</button>
-                            <button class="bot-elim" @click="eliminarUsuario(user._id || user.id)">Eliminar</button>
+                            <button class="bot-elim" @click="eliminarUsuario(user._id)">Eliminar</button>
                         </td>
                     </tr>
                 </template> 
@@ -61,9 +63,11 @@
             </tbody>
         </table>
 
-        <div id="modaDeUsuario" class="acc-usu" x-show="modalAbierto" style="display: none; margin-top: 20px; padding: 20px; border: 2px solid #0056b3; border-radius: 8px; background: #ffffff; box-shadow: 0px 4px 10px rgba(0,0,0,0.1);">
+        <div id="modaDeUsuario" x-show="modalAbierto" style="display: none; margin-top: 20px; padding: 20px; border: 2px solid #0056b3; border-radius: 8px; background: #ffffff; box-shadow: 0px 4px 10px rgba(0,0,0,0.1);">
             <form @submit.prevent="guardarUsuario">
                 <h3 x-text="editandoId ? 'Editar Usuario' : 'Nuevo Usuario'"></h3>
+                
+                <div x-show="mensajeError" style="display: none; background-color: #f8d7da; color: #721c24; padding: 10px; margin-bottom: 15px; border-radius: 5px; text-align: center;" x-text="mensajeError"></div>
 
                 <div>
                     <label for="nombre">Nombre</label>
@@ -77,7 +81,7 @@
 
                 <div>
                     <label for="passwordUsuario">Contraseña <span x-show="editandoId">(dejar vacío para mantener la actual)</span></label>
-                    <input type="password" id="passwordUsuario" x-model="form.password" :required="!editandoId">
+                    <input type="password" id="passwordUsuario" x-model="form.password" :required="!editandoId" :placeholder="editandoId ? 'Dejar en blanco para no cambiarla' : 'Contraseña del usuario'">
                 </div>
 
                 <div>
@@ -96,7 +100,7 @@
                 </div>
 
                 <div class="acc-form" style="margin-top: 15px;">
-                    <button type="button" id="botCancelin" @click="modalAbierto = false" style="background-color: #6c757d; color: white;">Cancelar</button>
+                    <button type="button" id="botCancelin" @click="cerrarModal()" style="background-color: #6c757d; color: white;">Cancelar</button>
                     <button type="submit" x-text="editandoId ? 'Actualizar Cambios' : 'Guardar'"></button>
                 </div>
             </form>
@@ -109,38 +113,57 @@
         function adminUsuariosApp() {
             return {
                 usuarios: [],
-                form: {
-                    nombre: '',
-                    correo: '',
-                    password: '',
-                    rol: '',
-                    sucursal: ''
-                },
+                form: { nombre: '', correo: '', password: '', rol: '', sucursal: '' },
                 editandoId: null,
-                modalAbierto: false, 
+                modalAbierto: false,
                 mensaje: '',
+                mensajeError: '',
+                nombreAdmin: localStorage.getItem('nombre') || 'Usuario',
 
-                //GET, Cargamos todos los usuarios desde MongoDB al abrir la página
+                // Al abrir la pagina solo entra el administrador y se cargan los usuarios desde la base .v
                 async init() {
+                    if (!localStorage.getItem('token') || localStorage.getItem('rol') !== 'Administrador') {
+                        window.location.href = '../index.html';
+                        return;
+                    }
+                    await this.cargarUsuarios();
+                },
+
+                cabeceras() {
+                    return {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + localStorage.getItem('token')
+                    };
+                },
+
+                async cargarUsuarios() {
                     try {
-                        const res = await fetch(`${API}/usuarios`, {
-                            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
-                        });
+                        const res = await fetch(`${API}/usuarios`, { headers: this.cabeceras() });
+                        if (res.status === 401) {
+                            this.cerrarSesion();
+                            window.location.href = '../index.html';
+                            return;
+                        }
                         if (res.ok) {
                             this.usuarios = await res.json();
+                        } else {
+                            this.mostrarError('No se pudieron cargar los usuarios.');
                         }
                     } catch (err) {
-                        console.error('Error cargando usuarios:', err);
+                        this.mostrarError('No se pudo conectar con el servidor.');
                     }
                 },
 
                 prepararCreacion() {
                     this.limpiarFormulario();
+                    this.mensajeError = '';
                     this.modalAbierto = true;
                 },
 
-                cargarParaEditar(user) { 
-                    this.editandoId = user._id || user.id;
+                // Carga los datos del usuario en el formulario. solo cambia contra si es nueva
+                cargarParaEditar(user) {
+                    this.mensajeError = '';
+                    this.editandoId = user._id;
                     this.form.nombre = user.nombre;
                     this.form.correo = user.correo;
                     this.form.password = '';
@@ -149,84 +172,76 @@
                     this.modalAbierto = true;
                 },
 
-                //PUT (si editamos) o POST (si creamos) hacia MongoDB
+                // Crea (POST) o edita (PUT) segun si el usuario esta editando
                 async guardarUsuario() {
                     if (!this.form.nombre || !this.form.correo || !this.form.rol || !this.form.sucursal) {
-                        alert('Por favor, completa todos los campos obligatorios.');
+                        this.mostrarError('Por favor, completa todos los campos obligatorios.');
+                        return;
+                    }
+                    if (!this.editandoId && !this.form.password) {
+                        this.mostrarError('La contraseña es obligatoria para un usuario nuevo.');
                         return;
                     }
 
-                    const payload = {
+                    const datos = {
                         nombre: this.form.nombre,
                         correo: this.form.correo,
                         rol: this.form.rol,
                         sucursal: Number(this.form.sucursal)
                     };
+                    if (this.form.password) datos.password = this.form.password;
 
-                    if (this.form.password) {
-                        payload.password = this.form.password;
-                    }
+                    const editando = !!this.editandoId;
+                    const url = editando ? `${API}/usuarios/${this.editandoId}` : `${API}/usuarios`;
 
                     try {
-                        if (this.editandoId) {
-                            const res = await fetch(`${API}/usuarios/${this.editandoId}`, {
-                                method: 'PUT',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'Authorization': 'Bearer ' + localStorage.getItem('token')
-                                },
-                                body: JSON.stringify(payload)
-                            });
+                        const res = await fetch(url, {
+                            method: editando ? 'PUT' : 'POST',
+                            headers: this.cabeceras(),
+                            body: JSON.stringify(datos)
+                        });
+                        const respuesta = await res.json();
 
-                            if (res.ok) {
-                                const usuarioActualizado = await res.json();
-                                const index = this.usuarios.findIndex(u => (u._id || u.id) === this.editandoId);
-                                if (index !== -1) this.usuarios[index] = usuarioActualizado;
-                                this.mensaje = '¡Usuario actualizado con éxito!';
-                            }
-                        } else {
-                            const res = await fetch(`${API}/usuarios`, {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'Authorization': 'Bearer ' + localStorage.getItem('token')
-                                },
-                                body: JSON.stringify(payload)
-                            });
-
-                            if (res.ok) {
-                                const usuarioCreado = await res.json();
-                                this.usuarios.push(usuarioCreado);
-                                this.mensaje = '¡Usuario creado con éxito!';
-                            }
+                        if (!res.ok) {
+                            this.mostrarError(respuesta.error || 'No se pudo guardar el usuario.');
+                            return;
                         }
 
-                        this.modalAbierto = false; 
-                        this.limpiarFormulario();
+                        this.mensaje = editando ? '¡Usuario actualizado con éxito!' : '¡Usuario creado con éxito!';
+                        this.cerrarModal();
+                        await this.cargarUsuarios();
                         setTimeout(() => { this.mensaje = ''; }, 3500);
                     } catch (err) {
-                        alert('Error al conectar con el servidor.');
+                        this.mostrarError('No se pudo conectar con el servidor.');
                     }
                 },
 
-                //DELETE Eliminamos el usuario en MongoDB
                 async eliminarUsuario(id) {
                     if (!confirm('¿Estás seguro de eliminar este usuario?')) return;
 
                     try {
                         const res = await fetch(`${API}/usuarios/${id}`, {
                             method: 'DELETE',
-                            headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                            headers: this.cabeceras()
                         });
+                        const respuesta = await res.json();
 
-                        if (res.ok) {
-                            this.usuarios = this.usuarios.filter(u => (u._id || u.id) !== id);
-                            this.mensaje = '¡Usuario eliminado correctamente!';
-                            setTimeout(() => { this.mensaje = ''; }, 3500);
+                        if (!res.ok) {
+                            this.mostrarError(respuesta.error || 'No se pudo eliminar el usuario.');
+                            return;
                         }
+
+                        this.mensaje = '¡Usuario eliminado correctamente!';
+                        await this.cargarUsuarios();
+                        setTimeout(() => { this.mensaje = ''; }, 3500);
                     } catch (err) {
-                        alert('Error al eliminar el usuario en el servidor.');
+                        this.mostrarError('No se pudo conectar con el servidor.');
                     }
+                },
+
+                cerrarModal() {
+                    this.modalAbierto = false;
+                    this.limpiarFormulario();
                 },
 
                 limpiarFormulario() {
@@ -236,6 +251,15 @@
                     this.form.password = '';
                     this.form.rol = '';
                     this.form.sucursal = '';
+                },
+
+                mostrarError(texto) {
+                    this.mensajeError = texto;
+                    setTimeout(() => { this.mensajeError = ''; }, 5000);
+                },
+
+                cerrarSesion() {
+                    localStorage.clear();
                 },
 
                 obtenerClaseRol(rol) {

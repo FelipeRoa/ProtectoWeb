@@ -22,7 +22,7 @@
         <template x-if="detalleSeleccionado">
             <div style="background-color: #e2e3e5; color: #383d41; padding: 15px; margin-bottom: 20px; border-radius: 5px;">
                 <h3 style="margin-top: 0;">Detalle de la Incidencia</h3>
-                <p><strong>ID:</strong> <span x-text="detalleSeleccionado.id"></span></p>
+                <p><strong>ID:</strong> <span x-text="detalleSeleccionado._id"></span></p>
                 <p><strong>Equipo ID:</strong> <span x-text="detalleSeleccionado.equipo"></span></p>
                 <p><strong>Descripción:</strong> <span x-text="detalleSeleccionado.descripcion || detalleSeleccionado.estado"></span></p>
                 <p><strong>Fecha de registro:</strong> <span x-text="detalleSeleccionado.fechaReporte || detalleSeleccionado.fecha"></span></p>
@@ -43,7 +43,7 @@
             <tbody>
                 <template x-for="item in historial" :key="item._id || item.id"> <!-- x-for recorre la lista total de equipos-->
                     <tr>
-                        <td x-text="item.id"></td>
+                        <td x-text="item._id"></td>
                         <td x-text="item.equipo"></td>
                         <td>
                             <span class="rol rol-enc" x-text="item.descripcion || item.estado"></span>

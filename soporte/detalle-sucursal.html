@@ -41,7 +41,7 @@
                 <tbody>
                     <template x-for="equipo in equiposFiltrados" :key="equipo._id || equipo.id"> <!--en vez de la fila estatica de HTML, el template recorre en bucle la lista de equipos, y gracias al key se identifica el equipo-->
                         <tr>
-                            <td x-text="equipo.id"></td>
+                            <td x-text="equipo._id"></td>
                             <td x-text="equipo.nombre"></td> <!-- reemplazamos los valores estaticas por los reales-->
                             <td>
                                 <span x-text="equipo.estado" :style="obtenerEstilo(equipo.estado)"></span>
@@ -79,7 +79,7 @@
                 // Lee la URL y pide los equipos de esa sucursal a MongoDB (que bonito)
                 async init() {
                     const params = new URLSearchParams(window.location.search);
-                    this.sucursalNombre = params.get('sucursal') || 'Sucursal Central';
+                    this.sucursalNombre = params.get('sucursal') || '101';
 
                     try {
                         const res = await fetch(`${API}/equipos?sucursal=${encodeURIComponent(this.sucursalNombre)}`, {
@@ -98,7 +98,7 @@
                 get equiposFiltrados() {
                     if (!this.busqueda) return this.equipos;
                     return this.equipos.filter(eq => 
-                        eq.id.toLowerCase().includes(this.busqueda.toLowerCase()) ||
+                        eq._id.toLowerCase().includes(this.busqueda.toLowerCase()) ||
                         eq.nombre.toLowerCase().includes(this.busqueda.toLowerCase())
                     );
                 },
@@ -117,7 +117,7 @@
 
                         if (res.ok) {
                             equipo.estado = equipo.nuevoEstado;
-                            this.mensaje = `¡Estado del equipo ${equipo.id} actualizado con éxito a "${equipo.estado}"!`;
+                            this.mensaje = `¡Estado del equipo ${equipo.nombre} actualizado con éxito a "${equipo.estado}"!`;
                             setTimeout(() => {
                                 this.mensaje = '';
                             }, 3500);
